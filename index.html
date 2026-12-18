@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="hi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><link rel="manifest" href="manifest.json">
+<title>7 CLUB</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#f5f7fb;font:15px system-ui,Arial}header{padding:18px;background:#111d30;position:sticky;top:0;border-bottom:1px solid #2d3c54}.logo{font-size:25px;font-weight:900;letter-spacing:2px}.logo span{color:#f3c45c}main{max-width:720px;margin:auto;padding:15px}.hero,.card{background:#17263c;border:1px solid #344760;border-radius:16px;padding:16px;margin:12px 0}.hero{background:linear-gradient(130deg,#263b57,#17263c)}.muted{color:#b5c1d2}.warning{background:#382e1b;color:#ffe0a1;padding:11px;border-radius:9px;font-size:13px}.tabs{display:flex;gap:7px;overflow:auto;margin:14px 0}.tabs button{white-space:nowrap}.tabs button,button{border:0;border-radius:10px;padding:11px 13px;background:#f3c45c;color:#1b2635;font-weight:800}.tabs button{background:#26364d;color:#dce5f1}.tabs button.active{background:#f3c45c;color:#1b2635}section{display:none}section.active{display:block}input{width:100%;padding:12px;border:1px solid #43546d;background:#0d1728;color:white;border-radius:9px;margin:6px 0 12px}label{font-size:13px;color:#b5c1d2}.metric{font-size:26px;font-weight:900;color:#f3c45c}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.muted small{font-size:12px}.full{width:100%}.secondary{background:#2a3a52;color:white}.item{border-bottom:1px solid #344760;padding:12px 0}.hide{display:none}footer{text-align:center;color:#9eacc0;font-size:12px;padding:20px}
+</style></head><body>
+<header><div class="logo">7 <span>CLUB</span></div><div class="muted">REWARDS • WORK • COMMUNITY</div></header>
+<main>
+<div class="hero"><h2>Welcome to 7 CLUB</h2><p class="muted">Free membership. Earn reward points through genuine approved activities.</p><div class="warning">यह शुरुआती PWA डेमो है। अभी असली अकाउंट, सर्वर, OTP, कमाई या भुगतान सक्रिय नहीं हैं।</div></div>
+<div class="tabs">
+<button class="active" data-page="home">Home</button><button data-page="join">Join</button><button data-page="tasks">Work</button><button data-page="refer">Refer</button><button data-page="wallet">Wallet</button><button data-page="admin">Admin</button>
+</div>
+<section id="home" class="active">
+<div class="grid"><div class="card"><div class="muted">Your Points</div><div class="metric" id="homePoints">0</div></div><div class="card"><div class="muted">Indicative value</div><div class="metric" id="homeValue">₹0</div></div></div>
+<div class="card"><b>Reward guide</b><p class="muted">100 points = ₹10 (proposed rate)</p><p class="muted">Withdrawal threshold: ₹200 (proposed; payout not enabled)</p></div>
+</section>
+<section id="join"><div class="card"><h3>Free Member Registration — Demo</h3><label>Display name</label><input id="name" placeholder="अपना नाम"><label>Referral code (optional)</label><input id="refCode" placeholder="Referral code"><button class="full" onclick="joinDemo()">Create demo profile</button><p id="joinResult" class="muted"></p><div class="warning">डेमो प्रोफाइल केवल इसी ब्राउज़र में सेव होती है; यह असली रजिस्ट्रेशन नहीं है।</div></div></section>
+<section id="tasks"><div class="card"><h3>Work & Earn</h3><div class="item"><b>Task listing coming soon</b><p class="muted">सिर्फ ग्राहक द्वारा भुगतान किए गए और सत्यापित काम पर ही reward points जारी होंगे। अभी कोई वास्तविक task उपलब्ध नहीं है।</p></div></div></section>
+<section id="refer"><div class="card"><h3>Your referral</h3><p>Demo referral code: <b>7CLUB-DEMO</b></p><button class="secondary" onclick="copyCode()">Copy code</button><p class="muted">सिर्फ नया सदस्य जोड़ने पर कमीशन नहीं मिलेगा। वास्तविक बिक्री/सेवा से राजस्व आने पर ही वैध referral bonus संभव है।</p></div></section>
+<section id="wallet"><div class="card"><h3>Reward Wallet</h3><div class="metric" id="walletPoints">0 Points</div><p class="muted" id="walletValue">Indicative value ₹0</p><button class="full" onclick="alert('अभी withdrawal/payment चालू नहीं है।')">Request withdrawal — not active</button><div class="warning">Points अभी demo display हैं, cash या redeemable balance नहीं।</div></div></section>
+<section id="admin"><div class="card"><h3>Admin preview</h3><p class="muted">यह सुरक्षित admin login नहीं है। असली admin access server-side OTP और role security से बनेगा।</p><label>Preview code</label><input id="adminCode" type="password" placeholder="Demo preview code"><button onclick="adminPreview()">Open preview</button><div id="adminBox" class="hide"><p>Demo member count: <b id="memberCount">0</b></p><p>Pending payouts: 0</p><p>Admin commission: वास्तविक सेवा/बिक्री के राजस्व से ही।</p></div><p class="muted">Preview code: 7CLUB-DEMO</p></div></section>
+<footer>7 CLUB • Installable PWA prototype • Not a live financial service</footer>
+</main>
+<script>
+let profile=JSON.parse(localStorage.getItem('7club_profile')||'null');
+function update(){let p=Number(profile?.points||0),v=(p/10).toFixed(2);document.getElementById('homePoints').textContent=p;document.getElementById('homeValue').textContent='₹'+v;document.getElementById('walletPoints').textContent=p+' Points';document.getElementById('walletValue').textContent='Indicative value ₹'+v;document.getElementById('memberCount').textContent=profile?1:0}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.page).classList.add('active')});
+function joinDemo(){let n=document.getElementById('name').value.trim();if(!n){alert('अपना नाम लिखें');return}profile={name:n,points:0,id:'DEMO-'+Math.random().toString(36).slice(2,8).toUpperCase()};localStorage.setItem('7club_profile',JSON.stringify(profile));document.getElementById('joinResult').textContent='Demo Reward ID: '+profile.id+' — profile इस डिवाइस में सेव हुई।';update()}
+function copyCode(){if(navigator.clipboard)navigator.clipboard.writeText('7CLUB-DEMO').then(()=>alert('Demo code copied'));else alert('Referral code: 7CLUB-DEMO')}
+function adminPreview(){if(document.getElementById('adminCode').value==='7CLUB-DEMO')document.getElementById('adminBox').classList.remove('hide');else alert('गलत preview code')}
+update();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
