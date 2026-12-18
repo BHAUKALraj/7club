@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>7 CLUB – Member Login</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#0b1220;color:#f5f7fb;font:16px Arial,sans-serif}
+    header{padding:22px 18px;background:#14223a;border-bottom:1px solid #40536f}
+    h1{margin:0;color:#f5cc62;font-size:38px}
+    header div{margin-top:5px;letter-spacing:1px}
+    main{max-width:680px;margin:24px auto;padding:16px}
+    .card{background:#192a45;border:1px solid #40536f;border-radius:18px;padding:20px;margin:16px 0}
+    input,button{width:100%;padding:15px;margin:8px 0;border-radius:10px;border:1px solid #71839b;font-size:17px}
+    input{background:#fff;color:#172033}
+    button{background:#f5cc62;color:#172033;font-weight:bold;border:0}
+    button:disabled{opacity:.55}
+    .muted{color:#bdc9da;line-height:1.5}
+    #status{white-space:pre-wrap;color:#f5cc62;line-height:1.5}
+    #recaptcha-container{margin:12px 0;overflow:hidden}
+    .note{font-size:14px;color:#bdc9da;line-height:1.5}
+  </style>
+</head>
+<body>
+<header><h1>7 CLUB</h1><div>REWARDS · WORK · COMMUNITY</div></header>
+<main>
+  <section class="card">
+    <h2>सदस्य लॉगिन</h2>
+    <p class="muted">अपने भारतीय मोबाइल नंबर से OTP प्राप्त करें।</p>
+    <input id="phone" type="tel" inputmode="tel" autocomplete="tel"
+      placeholder="+91 के साथ 10 अंकों का मोबाइल नंबर">
+    <div id="recaptcha-container"></div>
+    <button id="send" type="button">OTP भेजें</button>
+    <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code"
+      maxlength="6" placeholder="6 अंकों का OTP">
+    <button id="verify" type="button">OTP सत्यापित करें</button>
+    <button id="logout" type="button" hidden>Logout</button>
+    <p id="status">Firebase से कनेक्शन जाँचा जा रहा है…</p>
+  </section>
+
+  <section class="card">
+    <h3>आपका खाता</h3>
+    <p id="account" class="muted">अभी लॉगिन नहीं है।</p>
+    <p><b>Reward Points:</b> <span id="points">—</span></p>
+  </section>
+  <p class="note">ध्यान दें: यह सदस्य लॉगिन का शुरुआती चरण है। अभी वास्तविक कमाई, विज्ञापन, पॉइंट रिवॉर्ड या पैसे की निकासी चालू नहीं है। किसी को कमाई की गारंटी न दें।</p>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import {
+  getAuth, RecaptchaVerifier, signInWithPhoneNumber,
+  onAuthStateChanged, signOut
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const $ = (id) => document.getElementById(id);
+const status = $("status");
+let auth, db, verifier, confirmation;
+
+function showError(error) {
+  const code = error?.code || "";
+  const messages = {
+    "auth/invalid-phone-number": "मोबाइल नंबर सही नहीं है। +91 के साथ 10 अंक लिखें।",
+    "auth/too-many-requests": "बहुत बार कोशिश हुई है। कुछ समय बाद फिर प्रयास करें।",
+    "auth/quota-exceeded": "Firebase की SMS सीमा पूरी हो गई है। बाद में कोशिश करें।",
+    "auth/billing-not-enabled": "Firebase प्रोजेक्ट में आवश्यक billing सेटअप नहीं है।",
+    "auth/unauthorized-domain": "यह वेबसाइट Firebase के Authorized domains में जोड़नी होगी।",
+    "auth/captcha-check-failed": "Captcha पूरा नहीं हुआ। पेज रिफ्रेश करके फिर कोशिश करें।",
+    "auth/network-request-failed": "इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।"
+  };
+  status.textContent = messages[code] || ("त्रुटि: " + (error?.message || "अज्ञात समस्या") + (code ? "\nCode: " + code : ""));
+}
+
+try {
+  if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+    throw new Error("firebase-config.js में Firebase Web App की सही config नहीं मिली।");
+  }
+
+  const app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+
+  verifier = new RecaptchaVerifier(auth, "recaptcha-container", {
+    size: "normal",
+    callback: () => { status.textContent = "Captcha पूरा हुआ। अब OTP भेजें।"; },
+    "expired-callback": () => { status.textContent = "Captcha समाप्त हो गया। दोबारा captcha पूरा करें।"; }
+  });
+  await verifier.render();
+
+  $("send").addEventListener("click", async () => {
+    const raw = $("phone").value.trim().replace(/[\s()-]/g, "");
+    const phone = raw.startsWith("+") ? raw : "+91" + raw;
+    if (!/^\+91[6-9]\d{9}$/.test(phone)) {
+      status.textContent = "कृपया सही 10 अंकों का भारतीय मोबाइल नंबर लिखें।";
+      return;
+    }
+    $("send").disabled = true;
+    status.textContent = "OTP भेजा जा रहा है…";
+    try {
+      confirmation = await signInWithPhoneNumber(auth, phone, verifier);
+      status.textContent = "OTP भेज दिया गया है। SMS में आया 6 अंकों का OTP भरें।";
+    } catch (error) {
+      showError(error);
+      try { await verifier.render(); } catch (_) {}
+    } finally {
+      $("send").disabled = false;
+    }
+  });
+
+  $("verify").addEventListener("click", async () => {
+    const code = $("otp").value.trim();
+    if (!confirmation) {
+      status.textContent = "पहले OTP भेजें।";
+      return;
+    }
+    if (!/^\d{6}$/.test(code)) {
+      status.textContent = "कृपया 6 अंकों का OTP लिखें।";
+      return;
+    }
+    $("verify").disabled = true;
+    try {
+      await confirmation.confirm(code);
+      status.textContent = "लॉगिन सफल।";
+    } catch (error) {
+      showError(error);
+    } finally {
+      $("verify").disabled = false;
+    }
+  });
+
+  $("logout").addEventListener("click", () => signOut(auth).catch(showError));
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      $("account").textContent = "अभी लॉगिन नहीं है।";
+      $("points").textContent = "—";
+      $("logout").hidden = true;
+      return;
+    }
+    $("account").textContent = "लॉगिन: " + (user.phoneNumber || "सदस्य");
+    $("logout").hidden = false;
+    try {
+      const userRef = doc(db, "users", user.uid);
+      const snap = await getDoc(userRef);
+      if (!snap.exists()) {
+        await setDoc(userRef, {
+          role: "member",
+          points: 0,
+          phone: user.phoneNumber || "",
+          createdAt: serverTimestamp()
+        });
+        $("points").textContent = "0";
+      } else {
+        $("points").textContent = String(snap.data().points ?? 0);
+      }
+      status.textContent = "Firebase login तैयार है।";
+    } catch (error) {
+      $("points").textContent = "—";
+      showError(error);
+    }
+  });
+
+  status.textContent = "Firebase तैयार है। नंबर लिखें, captcha पूरा करें और OTP भेजें।";
+} catch (error) {
+  showError(error);
+}
+</script>
+</body>
+</html>
